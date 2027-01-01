@@ -1,0 +1,32 @@
+name: Build and publish Windows release
+on:
+  push:
+    tags:
+      - 'v0.1'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build without bundling Strata Control
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          where cl.exe || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
+      - name: Check and publish two-file ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $asset = 'build/StrataMonitor-v0.1-win-x64.zip'
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $asset))
+          try {
+            $entries = @($zip.Entries | ForEach-Object FullName | Sort-Object)
+            if (($entries -join '|') -ne 'README.md|StrataMonitor.exe') { throw 'Unexpected release ZIP entries' }
+          } finally { $zip.Dispose() }
+          gh release create v0.1 $asset --verify-tag --title "StrataMonitor v0.1" --notes "Windows x64. Download the ZIP and extract StrataMonitor.exe and README.md. Requires an existing Strata installation and compatible Qwen4 q4-lite CUDA JSON. No engine, model, Python or Strata Control is included."
+          if ($LASTEXITCODE) { throw 'Release creation failed' }

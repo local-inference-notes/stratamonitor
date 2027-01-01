@@ -1,0 +1,14 @@
+/build/
+/runs/
+/state/
+/presets.json
+/last-dir.txt
+*.log
+*.zip
+*.obj
+*.pdb
+*.exp
+*.lib
+*.exe
+*.dll
+__pycache__/
